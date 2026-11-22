@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 /// Geometry and type sizes taken from the scan design (Claude Design «Full App -
@@ -47,6 +48,21 @@ abstract final class ScanMetrics {
   static const EdgeInsets tableCell = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
 
   static BorderRadius radius(double r) => BorderRadius.all(Radius.elliptical(r, r));
+
+  /// «مراجعة الصفحات»: how long a page is pressed before it lifts to be
+  /// reordered, the platform's own long press (ClickUp z8y71x9gv3): 0.5 s on
+  /// iOS, 0.4 s on Android.
+  static Duration reorderLiftDelay(TargetPlatform platform) => switch (platform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => const Duration(milliseconds: 500),
+    _ => const Duration(milliseconds: 400),
+  };
+
+  /// A finger that moves more than this before the delay ends is scrolling,
+  /// and the page does not lift (ClickUp z8y71x9gv3: about 8 to 10 px).
+  static const double reorderLiftSlop = 10;
+
+  /// A lifted page grows this much, with its shadow, to show it can move.
+  static const double reorderLiftScale = 1.05;
 }
 
 extension ScanTextSize on TextStyle {

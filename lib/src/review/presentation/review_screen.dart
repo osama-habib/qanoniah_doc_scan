@@ -2,7 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/scan_metrics.dart';
@@ -243,16 +245,32 @@ class _Tile extends StatelessWidget {
             onAcceptWithDetails: (DragTargetDetails<int> d) => cubit.move(d.data, index),
             builder: (BuildContext context, List<int?> hovering, List<dynamic> _) => Column(
               children: <Widget>[
-                LongPressDraggable<int>(
-                  data: index,
-                  feedback: SizedBox.fromSize(size: size, child: _card(context, t, lifted: true)),
-                  childWhenDragging: Opacity(
-                    opacity: 0.3,
-                    child: SizedBox.fromSize(size: size, child: _card(context, t)),
+                // The draggable reads its slop from the MediaQuery's gesture
+                // settings: a move past [ScanMetrics.reorderLiftSlop] before
+                // the delay is a scroll, and the page stays put.
+                MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    gestureSettings: const DeviceGestureSettings(touchSlop: ScanMetrics.reorderLiftSlop),
                   ),
-                  child: SizedBox.fromSize(
-                    size: size,
-                    child: _card(context, t, lifted: hovering.isNotEmpty),
+                  child: LongPressDraggable<int>(
+                    data: index,
+                    delay: ScanMetrics.reorderLiftDelay(Theme.of(context).platform),
+                    // A light tap of haptics when the page lifts (the default
+                    // is a selection click).
+                    hapticFeedbackOnStart: false,
+                    onDragStarted: HapticFeedback.lightImpact,
+                    feedback: Transform.scale(
+                      scale: ScanMetrics.reorderLiftScale,
+                      child: SizedBox.fromSize(size: size, child: _card(context, t, lifted: true)),
+                    ),
+                    childWhenDragging: Opacity(
+                      opacity: 0.3,
+                      child: SizedBox.fromSize(size: size, child: _card(context, t)),
+                    ),
+                    child: SizedBox.fromSize(
+                      size: size,
+                      child: _card(context, t, lifted: hovering.isNotEmpty),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
