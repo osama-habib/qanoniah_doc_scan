@@ -194,3 +194,12 @@ abstract class ScanSession with _$ScanSession {
     int? maxPages,
   }) = _ScanSession;
 }
+
+/// The page limit's one rule: the camera and review both read it.
+extension ScanSessionLimit on ScanSession {
+  /// True once the session holds [ScanSession.maxPages] pages.
+  bool get isFull {
+    final int? max = maxPages;
+    return max != null && pages.length >= max;
+  }
+}

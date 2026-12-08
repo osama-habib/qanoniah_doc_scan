@@ -62,6 +62,8 @@ const DocScanTheme testTheme = DocScanTheme(
   surfaceTertiary: Color(0xfff3f4f6),
   inverseSurface: Color(0xff111827),
   torchActive: Color(0xfffacc15),
+  warning: Color(0xffd97706),
+  warningSurface: Color(0xfffffbeb),
   titleStyle: _s,
   bodyStyle: _s,
   bodyStrongStyle: _s,

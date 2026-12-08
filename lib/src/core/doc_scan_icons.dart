@@ -37,6 +37,8 @@ class DocScanIcons {
     this.flashOff,
     this.torchOn,
     this.torchOff,
+    this.warning,
+    this.cameraOff,
   }) : _rotate = rotate;
 
   final String close;
@@ -64,6 +66,14 @@ class DocScanIcons {
   /// fall back to [flashOn] and [flashOff], then to [flash], then to text.
   final String? torchOn;
   final String? torchOff;
+
+  /// The page-limit card's glyph (design: a warning triangle). Missing: the
+  /// card shows no glyph.
+  final String? warning;
+
+  /// The camera's place while the scan is full (design: a struck-out camera).
+  /// Missing: the panel shows no glyph.
+  final String? cameraOff;
   final String delete;
   final String crop;
   final String filters;

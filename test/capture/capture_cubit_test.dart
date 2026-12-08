@@ -141,6 +141,99 @@ void main() {
     await c.close();
   });
 
+  test('[UT] a full scan runs no edge detection behind the stopped camera', () async {
+    final CaptureCubit c = cubit();
+    await c.start();
+    c.setMode(CaptureMode.manual);
+    await shoot(c);
+    await shoot(c);
+    expect(c.state.limitReached, isTrue);
+    final int before = edges.analyzed;
+    await feed(5);
+    expect(edges.analyzed, before, reason: 'no picture shows, so no frame is analyzed');
+    await c.close();
+  });
+
+  test('[UT] a retake on a full scan still captures and replaces the page', () async {
+    final CaptureCubit first = cubit();
+    await first.start();
+    first.setMode(CaptureMode.manual);
+    await shoot(first);
+    await shoot(first);
+    await first.close();
+    final String id = sessions.session.pages.last.id;
+
+    final CaptureCubit retake = cubit(replacing: id);
+    await retake.start();
+    expect(retake.state.limitReached, isFalse, reason: 'a retake swaps a page, it adds none');
+    retake.setMode(CaptureMode.manual);
+    await shoot(retake);
+    expect(retake.state.replaced, isTrue);
+    expect(sessions.session.pages.length, 2);
+    expect(
+      events.where((DocScanEvent e) => e.name == 'scan_page_limit_reached').length,
+      1,
+      reason: 'only the first cubit reached the limit',
+    );
+    await retake.close();
+  });
+
+  test('[UT] saving a reopened page on a full scan keeps the scan full', () async {
+    final CaptureCubit c = cubit();
+    await c.start();
+    c.setMode(CaptureMode.manual);
+    await shoot(c);
+    await shoot(c);
+    expect(c.state.limitReached, isTrue);
+    c.reopenLast();
+    await c.keepAdjusted(c.state.adjustQuad!);
+    expect(sessions.session.pages.length, 2);
+    expect(c.state.limitReached, isTrue, reason: 'the shutter stays off: a third page would pass the limit');
+    await c.close();
+  });
+
+  test('[UT] a full scan closes the camera; dropping a reopened page opens it again', () async {
+    final CaptureCubit c = cubit();
+    await c.start();
+    c.setMode(CaptureMode.manual);
+    await shoot(c);
+    expect(camera.paused, isFalse, reason: 'room left: the camera stays open');
+    await shoot(c);
+    await pumpEventQueue();
+    expect(c.state.cameraOff, isTrue);
+    expect(camera.paused, isTrue, reason: 'full: no picture, no frames');
+
+    c.reopenLast();
+    c.closeEdit();
+    await pumpEventQueue();
+    expect(camera.paused, isTrue, reason: 'back from a reopened page: still full, still closed');
+
+    c.reopenLast();
+    await c.retakeAdjusted(); // drops the page
+    await pumpEventQueue();
+    expect(c.state.limitReached, isFalse);
+    expect(camera.paused, isFalse, reason: 'a page went: the camera opens again');
+    expect(c.state.cameraOff, isFalse);
+    await c.close();
+  });
+
+  test('[UT] a camera opened on a full scan stays closed', () async {
+    final CaptureCubit first = cubit();
+    await first.start();
+    first.setMode(CaptureMode.manual);
+    await shoot(first);
+    await shoot(first);
+    await first.close();
+    camera.paused = false;
+
+    final CaptureCubit again = cubit();
+    await again.start();
+    await pumpEventQueue();
+    expect(again.state.limitReached, isTrue);
+    expect(camera.paused, isTrue);
+    await again.close();
+  });
+
   test('denied and permanently denied permissions', () async {
     permissions.result = const CameraFailure.permissionDenied();
     final CaptureCubit a = cubit();

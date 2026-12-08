@@ -33,6 +33,8 @@ class DocScanTheme extends ThemeExtension<DocScanTheme> {
     required this.surfaceTertiary,
     required this.inverseSurface,
     required this.torchActive,
+    required this.warning,
+    required this.warningSurface,
     required this.titleStyle,
     required this.bodyStyle,
     required this.bodyStrongStyle,
@@ -89,6 +91,13 @@ class DocScanTheme extends ThemeExtension<DocScanTheme> {
   /// «الكشاف» while it is on: the button's disc (design 02-c #facc15, kit
   /// yellow-400).
   final Color torchActive;
+
+  /// The page limit (design #d97706, kit amber-600): the full counter and the
+  /// limit card's glyph.
+  final Color warning;
+
+  /// The disc behind the limit card's glyph (design #fffbeb, kit amber-50).
+  final Color warningSurface;
 
   final TextStyle titleStyle;
   final TextStyle bodyStyle;
@@ -151,6 +160,8 @@ class DocScanTheme extends ThemeExtension<DocScanTheme> {
     Color? surfaceTertiary,
     Color? inverseSurface,
     Color? torchActive,
+    Color? warning,
+    Color? warningSurface,
     TextStyle? titleStyle,
     TextStyle? bodyStyle,
     TextStyle? bodyStrongStyle,
@@ -192,6 +203,8 @@ class DocScanTheme extends ThemeExtension<DocScanTheme> {
       surfaceTertiary: surfaceTertiary ?? this.surfaceTertiary,
       inverseSurface: inverseSurface ?? this.inverseSurface,
       torchActive: torchActive ?? this.torchActive,
+      warning: warning ?? this.warning,
+      warningSurface: warningSurface ?? this.warningSurface,
       titleStyle: titleStyle ?? this.titleStyle,
       bodyStyle: bodyStyle ?? this.bodyStyle,
       bodyStrongStyle: bodyStrongStyle ?? this.bodyStrongStyle,
@@ -241,6 +254,8 @@ class DocScanTheme extends ThemeExtension<DocScanTheme> {
       surfaceTertiary: c(surfaceTertiary, other.surfaceTertiary),
       inverseSurface: c(inverseSurface, other.inverseSurface),
       torchActive: c(torchActive, other.torchActive),
+      warning: c(warning, other.warning),
+      warningSurface: c(warningSurface, other.warningSurface),
       titleStyle: s(titleStyle, other.titleStyle),
       bodyStyle: s(bodyStyle, other.bodyStyle),
       bodyStrongStyle: s(bodyStrongStyle, other.bodyStrongStyle),

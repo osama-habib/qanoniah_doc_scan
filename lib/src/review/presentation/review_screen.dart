@@ -99,7 +99,15 @@ class ReviewScreen extends StatelessWidget {
                     children: <Widget>[
                       Text(s.reorderHint, style: note),
                       const SizedBox(height: 12),
-                      _Grid(pages: st.pages, lastMove: st.lastMove, strings: s, onEmpty: onEmpty, onAddPage: onAddPage),
+                      _Grid(
+                        pages: st.pages,
+                        lastMove: st.lastMove,
+                        strings: s,
+                        onEmpty: onEmpty,
+                        onAddPage: onAddPage,
+                        // Design `scanBelowMax`: a full scan has no «إضافة صفحة».
+                        canAdd: !context.read<ReviewCubit>().isFull,
+                      ),
                       const SizedBox(height: 16),
                       Text(s.attachNote, style: note),
                       if (st.storageFull) ...<Widget>[
@@ -141,6 +149,7 @@ class _Grid extends StatelessWidget {
     required this.strings,
     required this.onEmpty,
     required this.onAddPage,
+    required this.canAdd,
   });
 
   final List<CapturedPage> pages;
@@ -148,6 +157,7 @@ class _Grid extends StatelessWidget {
   final DocScanStrings strings;
   final VoidCallback onEmpty;
   final VoidCallback onAddPage;
+  final bool canAdd;
 
   static const double _gap = 12;
 
@@ -168,8 +178,8 @@ class _Grid extends StatelessWidget {
             crossAxisSpacing: _gap,
             mainAxisExtent: tileHeight,
           ),
-          // The last cell is the dashed «إضافة صفحة» tile.
-          itemCount: pages.length + 1,
+          // The last cell is the dashed «إضافة صفحة» tile, while the scan has room.
+          itemCount: pages.length + (canAdd ? 1 : 0),
           itemBuilder: (BuildContext context, int i) => i == pages.length
               ? Align(
                   alignment: Alignment.topCenter,
@@ -249,9 +259,9 @@ class _Tile extends StatelessWidget {
                 // settings: a move past [ScanMetrics.reorderLiftSlop] before
                 // the delay is a scroll, and the page stays put.
                 MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    gestureSettings: const DeviceGestureSettings(touchSlop: ScanMetrics.reorderLiftSlop),
-                  ),
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: ScanMetrics.reorderLiftSlop)),
                   child: LongPressDraggable<int>(
                     data: index,
                     delay: ScanMetrics.reorderLiftDelay(Theme.of(context).platform),

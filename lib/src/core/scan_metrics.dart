@@ -26,6 +26,9 @@ abstract final class ScanMetrics {
 
   /// The design's round header buttons (36) and the torch's glyph in them (20).
   static const double roundButton = 36;
+
+  /// Design shutter: a 72 ring; the page counter sits 12 above it.
+  static const double shutter = 72;
   static const double torchGlyph = 20;
 
   /// «توضيح الصفحات»'s header: 10 below.
@@ -46,6 +49,13 @@ abstract final class ScanMetrics {
   static const EdgeInsets movedRing = EdgeInsets.all(3);
   static const EdgeInsets pill = EdgeInsets.all(4);
   static const EdgeInsets tableCell = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+
+  /// The page limit (design `scanAtMax`): «3 من 15», «توقفت الكاميرا» and the
+  /// «لا يمكنك تصوير المزيد» card.
+  static const EdgeInsets limitTag = EdgeInsets.symmetric(horizontal: 10);
+  static const EdgeInsets limitPanel = EdgeInsets.symmetric(horizontal: 32);
+  static const EdgeInsets limitCardMargin = EdgeInsets.all(24);
+  static const EdgeInsets limitCard = EdgeInsets.fromLTRB(20, 24, 20, 20);
 
   static BorderRadius radius(double r) => BorderRadius.all(Radius.elliptical(r, r));
 

@@ -55,6 +55,9 @@ class ReviewCubit extends Cubit<ReviewState> {
   }
 
   final ScanSessionRepo _sessions;
+
+  /// The session holds as many pages as the host allows (design `scanBelowMax`).
+  bool get isFull => _sessions.session.isFull;
   final PagePreparer _preparer;
   final RecognitionRepo _recognition;
   final void Function(DocScanEvent) _onEvent;

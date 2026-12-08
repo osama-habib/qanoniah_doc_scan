@@ -11,12 +11,17 @@ import '../manager/build_cubit.dart';
 
 /// Progress screen (story 4, FR-012, design `scanBuilding`): a page sketch with a
 /// moving scan line over three steps that complete in order. Back cancels; a
-/// failure adds «إعادة المحاولة» and «إلغاء».
+/// failure adds «إعادة المحاولة» (or «مراجعة الصفحات» on a file too large) and
+/// «إلغاء».
 class BuildScreen extends StatelessWidget {
-  const BuildScreen({super.key, required this.strings, required this.onCancel});
+  const BuildScreen({super.key, required this.strings, required this.onCancel, required this.onReview});
 
   final DocScanStrings strings;
   final VoidCallback onCancel;
+
+  /// «مراجعة الصفحات» on a file over the size limit: back to review with every
+  /// page kept, so the user can delete some and build again (owner, 2026-12-08).
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -66,10 +71,11 @@ class BuildScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    if (f is! BuildTooLarge) ...<Widget>[
+                    if (f is BuildTooLarge)
+                      ScanPrimaryButton(label: s.reviewPages, onPressed: onReview)
+                    else
                       ScanPrimaryButton(label: s.retry, onPressed: context.read<BuildCubit>().retry),
-                      const SizedBox(height: 10),
-                    ],
+                    const SizedBox(height: 10),
                     ScanSecondaryButton(label: s.cancel, onPressed: onCancel),
                   ],
                 ],

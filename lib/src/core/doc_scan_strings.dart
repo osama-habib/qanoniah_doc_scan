@@ -28,6 +28,11 @@ class DocScanStrings {
     required this.announcePageSteady,
     required this.announcePageCaptured,
     required this.pageLimitReached,
+    required this.pageOfMax,
+    required this.limitTitle,
+    required this.limitBody,
+    required this.cameraOffTitle,
+    required this.cameraOffBody,
     required this.cameraPermissionTitle,
     required this.cameraPermissionRetry,
     required this.openSettings,
@@ -133,7 +138,20 @@ class DocScanStrings {
   final String announcePageDetected;
   final String announcePageSteady;
   final String Function(int count) announcePageCaptured;
+  // TODO(unused): the camera's toast at the page limit, before the design's
+  // «توقفت الكاميرا» panel and the «لا يمكنك تصوير المزيد» card (2026-12-08).
   final String Function(int max) pageLimitReached;
+
+  /// The counter above the shutter when the host sets a page limit: «3 من 15».
+  final String Function(int count, int max) pageOfMax;
+
+  /// The card shown once the scan holds the most pages it may.
+  final String limitTitle;
+  final String Function(int max) limitBody;
+
+  /// The camera's place while the scan is full: no picture, a reason.
+  final String cameraOffTitle;
+  final String Function(int max) cameraOffBody;
   final String cameraPermissionTitle;
   final String cameraPermissionRetry;
   final String openSettings;
@@ -290,6 +308,13 @@ class DocScanStrings {
       announcePageCaptured: (int count) => 'تم التقاط الصفحة. ${_arPages(count)}',
       // TODO(ahmed): pending UX approval
       pageLimitReached: (int max) => 'وصلت إلى الحد الأقصى: ${_arPages(max)}',
+      pageOfMax: (int count, int max) => '$count من $max',
+      limitTitle: 'لا يمكنك تصوير المزيد',
+      limitBody: (int max) =>
+          'وصلت إلى الحد الأقصى: ${_arPages(max)} في المسح الواحد. راجع الصفحات وأرسلها، ثم ابدأ مسحًا جديدًا لبقية المستند.',
+      cameraOffTitle: 'توقفت الكاميرا',
+      cameraOffBody: (int max) =>
+          'وصلت إلى الحد الأقصى: ${_arPages(max)} في المسح الواحد. احذف صفحة من المراجعة لتصوير غيرها.',
       // TODO(ahmed): pending UX approval
       cameraPermissionTitle: 'نحتاج إلى إذن الكاميرا لمسح المستند',
       cameraPermissionRetry: 'السماح بالكاميرا', // TODO(ahmed): pending UX approval
@@ -376,7 +401,7 @@ class DocScanStrings {
       rename: 'إعادة تسمية المستند',
       renameSave: 'حفظ', // TODO(ahmed): pending UX approval
       attach: 'إرفاق كملف PDF',
-      preview: 'معاينة',
+      preview: 'معاينة ملف PDF',
       attachNote: 'تُدمج الصفحات في ملف PDF واحد ويُقرأ نصها قبل الإجابة.',
       // TODO(ahmed): pending UX approval
       sizeLimit: (double size, double limit) =>
@@ -405,6 +430,13 @@ class DocScanStrings {
       announcePageSteady: 'Page steady, capturing',
       announcePageCaptured: (int count) => 'Page captured. ${_enPages(count)}',
       pageLimitReached: (int max) => 'Limit reached: ${_enPages(max)}',
+      pageOfMax: (int count, int max) => '$count of $max',
+      limitTitle: "You can't scan more pages",
+      limitBody: (int max) =>
+          'You can scan up to ${_enPages(max)} at a time. Review and send these, then start a new scan for the rest.',
+      cameraOffTitle: 'Camera stopped',
+      cameraOffBody: (int max) =>
+          'You reached the limit of ${_enPages(max)} per scan. Delete a page in review to capture another.',
       cameraPermissionTitle: 'Camera access is needed to scan the document',
       cameraPermissionRetry: 'Allow camera',
       openSettings: 'Open Settings',
@@ -487,7 +519,7 @@ class DocScanStrings {
       rename: 'Rename document',
       renameSave: 'Save',
       attach: 'Attach as PDF',
-      preview: 'Preview',
+      preview: 'Preview PDF',
       attachNote: 'Pages are merged into one PDF and its text is read before answering.',
       sizeLimit: (double size, double limit) =>
           'The file is ${size.toStringAsFixed(1)} MB and the limit is '
@@ -514,6 +546,11 @@ class DocScanStrings {
     String? announcePageSteady,
     String Function(int count)? announcePageCaptured,
     String Function(int max)? pageLimitReached,
+    String Function(int count, int max)? pageOfMax,
+    String? limitTitle,
+    String Function(int max)? limitBody,
+    String? cameraOffTitle,
+    String Function(int max)? cameraOffBody,
     String? cameraPermissionTitle,
     String? cameraPermissionRetry,
     String? openSettings,
@@ -619,6 +656,11 @@ class DocScanStrings {
       announcePageSteady: announcePageSteady ?? this.announcePageSteady,
       announcePageCaptured: announcePageCaptured ?? this.announcePageCaptured,
       pageLimitReached: pageLimitReached ?? this.pageLimitReached,
+      pageOfMax: pageOfMax ?? this.pageOfMax,
+      limitTitle: limitTitle ?? this.limitTitle,
+      limitBody: limitBody ?? this.limitBody,
+      cameraOffTitle: cameraOffTitle ?? this.cameraOffTitle,
+      cameraOffBody: cameraOffBody ?? this.cameraOffBody,
       cameraPermissionTitle: cameraPermissionTitle ?? this.cameraPermissionTitle,
       cameraPermissionRetry: cameraPermissionRetry ?? this.cameraPermissionRetry,
       openSettings: openSettings ?? this.openSettings,

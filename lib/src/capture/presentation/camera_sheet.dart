@@ -19,6 +19,7 @@ import 'capture_feedback.dart';
 import 'corner_editor.dart';
 import 'straighten_animation.dart';
 import 'edge_frame_overlay.dart';
+import 'page_limit.dart';
 
 /// The dark camera sheet (story 2). Reads [CaptureCubit]; holds no logic.
 class CameraSheet extends StatefulWidget {
@@ -135,6 +136,23 @@ class _CameraSheetState extends State<CameraSheet> with WidgetsBindingObserver, 
     }
   }
 
+  /// True while the camera waits on a full scan: the moment it turns true the
+  /// «لا يمكنك تصوير المزيد» card opens (design `scanMaxOpen`). Not on a
+  /// retake, whose flow goes back to review by itself.
+  static bool _full(CaptureState s) =>
+      s.limitReached && s.adjustFile == null && !s.replaced && s.phase == CapturePhase.ready;
+
+  /// The card opens once per camera visit (design: dismissed for the pages
+  /// it was shown for), not again after «رجوع» from a reopened page.
+  bool _limitShown = false;
+
+  void _onFull(BuildContext context, CaptureState s) {
+    final int? max = context.read<CaptureCubit>().maxPages;
+    if (max == null || _limitShown) return;
+    _limitShown = true;
+    unawaited(showPageLimitCard(context, max: max, strings: widget.strings, onReview: widget.onReview));
+  }
+
   /// The corners being dragged on the corner step; null until the user drags.
   Quad? _adjusted;
 
@@ -190,6 +208,10 @@ class _CameraSheetState extends State<CameraSheet> with WidgetsBindingObserver, 
           listenWhen: (CaptureState a, CaptureState b) => b.pageCount > a.pageCount || (b.replaced && !a.replaced),
           listener: _onStored,
         ),
+        BlocListener<CaptureCubit, CaptureState>(
+          listenWhen: (CaptureState a, CaptureState b) => _full(b) && !_full(a),
+          listener: _onFull,
+        ),
       ],
       child: Container(
         decoration: BoxDecoration(
@@ -235,6 +257,7 @@ class _CameraSheetState extends State<CameraSheet> with WidgetsBindingObserver, 
                                 state: st,
                                 preview: widget.preview,
                                 strings: s,
+                                maxPages: cubit.maxPages,
                                 adjusted: _adjusted,
                                 onAdjust: (Quad q) => setState(() => _adjusted = q),
                                 onWake: cubit.wake,
@@ -268,7 +291,13 @@ class _CameraSheetState extends State<CameraSheet> with WidgetsBindingObserver, 
                           onKeep: () => _keep(cubit),
                         )
                       else
-                        _BottomBar(state: st, strings: s, onReview: widget.onReview, stackKey: _stackKey),
+                        _BottomBar(
+                          state: st,
+                          strings: s,
+                          maxPages: cubit.maxPages,
+                          onReview: widget.onReview,
+                          stackKey: _stackKey,
+                        ),
                     ],
                   );
                 },
@@ -583,9 +612,13 @@ class _Viewfinder extends StatelessWidget {
     required this.onAdjust,
     required this.onWake,
     this.straightening,
+    this.maxPages,
   });
 
   final CaptureState state;
+
+  /// The host's page limit ([CaptureCubit.maxPages]).
+  final int? maxPages;
 
   /// «استئناف الكاميرا» after the camera paused itself (pk5).
   final VoidCallback onWake;
@@ -602,10 +635,12 @@ class _Viewfinder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DocScanTheme t = DocScanTheme.of(context);
-    final String? message = state.limitReached
-        ? strings.pageLimitReached(state.pageCount)
-        : (state.storageFull ? strings.storageFull : null);
     final File? adjust = state.adjustFile;
+    // A full scan shows «توقفت الكاميرا» in place of the picture (design
+    // `scanAtMax`); the limit's own toast is gone.
+    final int? max = maxPages;
+    final bool full = max != null && state.limitReached && adjust == null;
+    final String? message = state.storageFull ? strings.storageFull : null;
     // Design: the live picture fills the width on black, 8 above the bottom bar.
     return Padding(
       padding: EdgeInsets.only(bottom: t.spaceSm),
@@ -614,25 +649,34 @@ class _Viewfinder extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  preview(),
-                  Positioned.fill(
-                    child: BlocSelector<CaptureCubit, CaptureState, Quad?>(
-                      selector: (CaptureState s) => s.quad,
-                      builder: (BuildContext context, Quad? quad) => EdgeFrameOverlay(
-                        quad: adjust == null ? quad : null,
-                        color: t.frameDetected,
-                        strokeWidth: 2.5,
-                        fill: t.frameDetected.withValues(alpha: 0.2),
+            // Offstage, not removed: the picture stops painting while the scan
+            // is full and comes back as it was when a page is deleted.
+            Offstage(
+              offstage: full,
+              child: Center(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    preview(),
+                    Positioned.fill(
+                      child: BlocSelector<CaptureCubit, CaptureState, Quad?>(
+                        selector: (CaptureState s) => s.quad,
+                        builder: (BuildContext context, Quad? quad) => EdgeFrameOverlay(
+                          quad: adjust == null ? quad : null,
+                          color: t.frameDetected,
+                          strokeWidth: 2.5,
+                          fill: t.frameDetected.withValues(alpha: 0.2),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
+            if (full)
+              Positioned.fill(
+                child: CameraOffPanel(max: max, strings: strings),
+              ),
             if (adjust != null)
               TweenAnimationBuilder<double>(
                 // Design `qn-fade`: the corner step fades in over 200 ms.
@@ -656,7 +700,7 @@ class _Viewfinder extends StatelessWidget {
                 ),
               ),
             if (straightening != null) Positioned.fill(child: straightening!),
-            if (state.idle && adjust == null)
+            if (state.idle && adjust == null && !full)
               Positioned.fill(
                 child: _Paused(strings: strings, onWake: onWake),
               ),
@@ -693,10 +737,20 @@ class _Viewfinder extends StatelessWidget {
 /// Design camera bottom bar: 12 / 24 / 40 padding, the page stack at the start,
 /// the shutter in the middle, «حفظ (N)» at the end.
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.state, required this.strings, required this.onReview, required this.stackKey});
+  const _BottomBar({
+    required this.state,
+    required this.strings,
+    required this.onReview,
+    required this.stackKey,
+    this.maxPages,
+  });
 
   final CaptureState state;
   final DocScanStrings strings;
+
+  /// The host's page limit ([CaptureCubit.maxPages]): «3 من 15» above the
+  /// shutter.
+  final int? maxPages;
   final VoidCallback onReview;
 
   /// Where the flying shot lands.
@@ -724,10 +778,24 @@ class _BottomBar extends StatelessWidget {
               ),
             ),
           ),
-          _Shutter(
-            label: strings.capture,
-            enabled: ready && !state.capturing && !state.limitReached,
-            onTap: cubit.capture,
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: <Widget>[
+              _Shutter(
+                label: strings.capture,
+                enabled: ready && !state.capturing && !state.limitReached,
+                onTap: cubit.capture,
+              ),
+              if (maxPages case final int max)
+                // Design: 12 above the shutter, centered on it.
+                Positioned(
+                  bottom: ScanMetrics.shutter + 12,
+                  child: ExcludeSemantics(
+                    child: PageLimitTag(count: state.pageCount, max: max, strings: strings),
+                  ),
+                ),
+            ],
           ),
           Expanded(
             child: Align(
@@ -842,8 +910,8 @@ class _Shutter extends StatelessWidget {
       child: GestureDetector(
         onTap: enabled ? onTap : null,
         child: Container(
-          width: 72,
-          height: 72,
+          width: ScanMetrics.shutter,
+          height: ScanMetrics.shutter,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,

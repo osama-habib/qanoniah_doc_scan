@@ -126,7 +126,8 @@ class CaptureCubit extends Cubit<CaptureState> {
            mode: sessions.session.captureMode,
            hint: sessions.session.pages.isEmpty ? CaptureHint.auto : CaptureHint.nextPage,
            pageCount: sessions.session.pages.length,
-           limitReached: _atLimit(sessions.session),
+           // A retake swaps a page, so a full scan may still take it.
+           limitReached: replacePageId == null && sessions.session.isFull,
            flash: initialFlash,
          ),
        );
@@ -139,6 +140,9 @@ class CaptureCubit extends Cubit<CaptureState> {
   final RecognitionRepo _recognition;
   final void Function(DocScanEvent) _onEvent;
   final DateTime Function() _now;
+
+  /// The host's page limit, for the camera's «3 من 15». Null: no limit.
+  int? get maxPages => _sessions.session.maxPages;
 
   /// When set, the next capture replaces this page (retake) instead of appending.
   final String? replacePageId;
@@ -229,6 +233,8 @@ class CaptureCubit extends Cubit<CaptureState> {
     emit(state.copyWith(phase: CapturePhase.ready, hasFlash: _camera.hasFlash));
     _frames = _camera.frames.listen(_onFrame);
     _stillHere();
+    // Opened on a full scan («رجوع» from «توضيح الصفحات»): no picture to show.
+    if (state.limitReached) _offScreen();
   }
 
   /// After the user comes back from settings or taps retry.
@@ -310,7 +316,11 @@ class CaptureCubit extends Cubit<CaptureState> {
     final int turns = state.adjustTurns;
     final String? editing = state.editingId;
     emit(state.copyWith(capturing: true, adjustFile: null, adjustQuad: null, adjustTurns: 0, editingId: null));
-    _onScreen();
+    // The page that fills the scan does not reopen the camera only to close it.
+    final int? max = maxPages;
+    final bool fills =
+        editing == null && replacePageId == null && max != null && _sessions.session.pages.length + 1 >= max;
+    if (!fills) _onScreen();
     _straighten(raw, corners, turns);
     await _store(raw, corners, turns, editing: editing);
   }
@@ -352,6 +362,7 @@ class CaptureCubit extends Cubit<CaptureState> {
 
   /// The corner step covers the camera: it closes until the step ends.
   void _offScreen() {
+    if (state.cameraOff) return;
     _resetSteady();
     emit(state.copyWith(cameraOff: true, quad: null));
     _cameraSwitch = _cameraSwitch.then((_) => _camera.pause());
@@ -359,7 +370,8 @@ class CaptureCubit extends Cubit<CaptureState> {
 
   /// The camera is on screen again: it reopens, then the preview rebuilds.
   void _onScreen() {
-    if (!state.cameraOff) return;
+    // A full scan keeps the camera closed until a page goes.
+    if (!state.cameraOff || state.limitReached) return;
     _cameraSwitch = _cameraSwitch.then((_) async {
       await _camera.resume();
       if (!isClosed) emit(state.copyWith(cameraOff: false));
@@ -421,11 +433,13 @@ class CaptureCubit extends Cubit<CaptureState> {
           pageCount: s.pages.length,
           lastThumbnail: s.pages.isEmpty ? null : s.pages.last.preparedFile,
           lastStoredId: null,
-          limitReached: _atLimit(s),
+          limitReached: s.isFull,
           hint: s.pages.isEmpty ? _idleHint(state.mode) : state.hint,
         ),
       );
     });
+    // A page went from a full scan: the camera opens again.
+    if (state.adjustFile == null) _onScreen();
   }
 
   /// Stores a page: a new one, the retake's replacement ([replacePageId]), or
@@ -470,8 +484,10 @@ class CaptureCubit extends Cubit<CaptureState> {
     _armed = false;
     _resetSteady();
     if (editing == null) _onEvent(DocScanEvent.pageCaptured(mode: state.mode, pageCount: s.pages.length));
-    final bool limit = replacing == null && _atLimit(s);
-    if (limit) _onEvent(DocScanEvent.pageLimitReached(maxPages: s.maxPages!));
+    // Reopening a saved page on a full scan keeps it full; a retake never
+    // stops the camera (its flow goes back to review).
+    final bool limit = replacePageId == null && s.isFull;
+    if (limit && replacing == null) _onEvent(DocScanEvent.pageLimitReached(maxPages: s.maxPages!));
     emit(
       state.copyWith(
         capturing: false,
@@ -484,10 +500,15 @@ class CaptureCubit extends Cubit<CaptureState> {
         lastStoredId: replacePageId == null ? page.id : null,
       ),
     );
+    // Full: the camera closes (no picture, no frames) until a page goes.
+    if (limit) _offScreen();
   }
 
   Future<void> _onFrame(CameraFrame frame) async {
-    if (state.capturing || state.phase != CapturePhase.ready || state.adjustFile != null) return;
+    // A full scan shows no picture: no detection work either.
+    if (state.capturing || state.limitReached || state.phase != CapturePhase.ready || state.adjustFile != null) {
+      return;
+    }
     final FrameAnalysis a = await _edges.analyze(frame);
     if (isClosed || state.capturing) return;
     final Quad? q = a.quad;
@@ -547,8 +568,6 @@ class CaptureCubit extends Cubit<CaptureState> {
   }
 
   static CaptureHint _idleHint(CaptureMode mode) => mode == CaptureMode.auto ? CaptureHint.auto : CaptureHint.manual;
-
-  static bool _atLimit(ScanSession s) => s.maxPages != null && s.pages.length >= s.maxPages!;
 
   @override
   Future<void> close() async {

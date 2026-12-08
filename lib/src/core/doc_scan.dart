@@ -484,7 +484,7 @@ class _DocScanFlowState extends State<DocScanFlow> {
               _built = st.output;
               _step = _Step.preview;
             }),
-            child: BuildScreen(strings: s, onCancel: _requestClose),
+            child: BuildScreen(strings: s, onCancel: _requestClose, onReview: _openReview),
           ),
         );
       case _Step.preview:

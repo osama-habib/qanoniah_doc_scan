@@ -52,6 +52,8 @@ final DocScanTheme fallbackTheme = DocScanTheme(
   surfaceTertiary: Color(0xfff3f4f6),
   inverseSurface: Color(0xff111827),
   torchActive: _yellow400,
+  warning: Color(0xffd97706),
+  warningSurface: Color(0xfffffbeb),
   titleStyle: _text(18, FontWeight.w600, 28),
   bodyStyle: _text(16, FontWeight.w400, 24),
   bodyStrongStyle: _text(16, FontWeight.w500, 24),

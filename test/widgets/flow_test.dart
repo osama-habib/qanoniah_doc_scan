@@ -91,8 +91,9 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  DocScanConfig config({bool recognizeText = true}) => DocScanConfig(
+  DocScanConfig config({bool recognizeText = true, int? maxFileBytes}) => DocScanConfig(
     recognizeText: recognizeText,
+    maxFileBytes: maxFileBytes ?? 5 * 1024 * 1024,
     pdfFont: File('example/assets/fonts/NotoSansArabic-Regular.ttf').readAsBytesSync(),
     pdfFontFallback: File('example/assets/fonts/NotoSans-Regular.ttf').readAsBytesSync(),
     onEvent: (DocScanEvent e) {
@@ -127,18 +128,20 @@ void main() {
       .map((Directory d) => d.path)
       .toList();
 
-  Widget host(void Function(Future<DocScanResult?>) onResult, {bool recognizeText = true}) => testApp(
-    Builder(
-      builder: (BuildContext context) => Scaffold(
-        body: Center(
-          child: TextButton(
-            onPressed: () => onResult(DocScan.start(context, config(recognizeText: recognizeText))),
-            child: const Text('scan'),
+  Widget host(void Function(Future<DocScanResult?>) onResult, {bool recognizeText = true, int? maxFileBytes}) =>
+      testApp(
+        Builder(
+          builder: (BuildContext context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () =>
+                    onResult(DocScan.start(context, config(recognizeText: recognizeText, maxFileBytes: maxFileBytes))),
+                child: const Text('scan'),
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   /// Lets a sheet or card finish sliding in or out (camera animations never
   /// settle, so no pumpAndSettle).
@@ -153,10 +156,12 @@ void main() {
   Future<DocScanResult?> outcome(WidgetTester t, Future<DocScanResult?> result) async {
     bool done = false;
     DocScanResult? value;
-    unawaited(result.then((DocScanResult? r) {
-      value = r;
-      done = true;
-    }));
+    unawaited(
+      result.then((DocScanResult? r) {
+        value = r;
+        done = true;
+      }),
+    );
     for (int i = 0; i < 200 && !done; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump(const Duration(milliseconds: 20));
@@ -173,7 +178,6 @@ void main() {
     await t.tap(find.text('تجاهل المسح'));
     await closed(t);
   }
-
 
   /// Shutter, then «حفظ الصفحة» on the corner step.
   Future<void> capturePage(WidgetTester t) async {
@@ -195,9 +199,9 @@ void main() {
     expect(find.text('صفحة 1 / 1'), findsOneWidget);
     await t.tap(find.text('التالي'));
     await settle(t, find.bySemanticsLabel('إنشاء مستند قابل للتعديل'));
-    expect(find.bySemanticsLabel('معاينة'), findsOneWidget);
+    expect(find.bySemanticsLabel('معاينة ملف PDF'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('إنشاء مستند قابل للتعديل'));
-    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'), tries: 200);
+    await settle(t, find.bySemanticsLabel('إرفاق كملف PDF'), tries: 200);
     expect(find.text('حكم'), findsWidgets);
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('إرفاق كملف PDF').last);
@@ -274,7 +278,9 @@ void main() {
     expect(events.last.name, 'scan_cancelled');
   });
 
-  testWidgets('[IT] «إضافة صفحة» on «توضيح الصفحات» opens the camera with «إلغاء»: no back loop', (WidgetTester t) async {
+  testWidgets('[IT] «إضافة صفحة» on «توضيح الصفحات» opens the camera with «إلغاء»: no back loop', (
+    WidgetTester t,
+  ) async {
     await t.pumpWidget(host((Future<DocScanResult?> _) {}));
     await t.tap(find.text('scan'));
     await settle(t, find.bySemanticsLabel('التقاط'));
@@ -410,12 +416,12 @@ void main() {
     await t.tap(find.text('حفظ (1)'));
     await settle(t, find.text('التالي'));
     await t.tap(find.text('التالي'));
-    await settle(t, find.bySemanticsLabel('معاينة'));
+    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'));
     await frames(t);
     checkHeader('review', title: find.text('مراجعة الصفحات'), button: find.bySemanticsLabel('رجوع'), line: true);
 
-    await t.tap(find.bySemanticsLabel('معاينة'));
-    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'), tries: 200);
+    await t.tap(find.bySemanticsLabel('معاينة ملف PDF'));
+    await settle(t, find.bySemanticsLabel('إرفاق كملف PDF'), tries: 200);
     await t.pump(const Duration(milliseconds: 300));
     // The file name with its icon.
     await frames(t);
@@ -550,10 +556,10 @@ void main() {
     await t.tap(find.text('حفظ (1)'));
     await settle(t, find.text('التالي'));
     await t.tap(find.text('التالي'));
-    await settle(t, find.bySemanticsLabel('معاينة'));
+    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'));
     expect(find.bySemanticsLabel('إنشاء مستند قابل للتعديل'), findsNothing);
-    await t.tap(find.bySemanticsLabel('معاينة'));
-    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'), tries: 200);
+    await t.tap(find.bySemanticsLabel('معاينة ملف PDF'));
+    await settle(t, find.bySemanticsLabel('إرفاق كملف PDF'), tries: 200);
     expect(find.text('حكم'), findsNothing);
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('إرفاق كملف PDF').last);
@@ -567,7 +573,32 @@ void main() {
     expect(r!.pageTexts.single, isEmpty);
   });
 
-  testWidgets('[IT] review offers «معاينة», not «إرفاق»: attaching comes only after the preview (pk6)', (
+  testWidgets('[IT] a file over the size limit offers «مراجعة الصفحات»: back to review with every page (owner)', (
+    WidgetTester t,
+  ) async {
+    await t.pumpWidget(host((Future<DocScanResult?> _) {}, recognizeText: false, maxFileBytes: 1));
+    await t.tap(find.text('scan'));
+    await settle(t, find.bySemanticsLabel('التقاط'));
+    await capturePage(t);
+    await t.tap(find.text('حفظ (1)'));
+    await settle(t, find.text('التالي'));
+    await t.tap(find.text('التالي'));
+    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'));
+    await t.tap(find.bySemanticsLabel('معاينة ملف PDF'));
+    await settle(t, find.textContaining('احذف بعض الصفحات'), tries: 200);
+    expect(find.bySemanticsLabel('إعادة المحاولة'), findsNothing, reason: 'the same pages would fail again');
+    expect(find.bySemanticsLabel('إلغاء'), findsOneWidget);
+
+    await t.tap(find.bySemanticsLabel('مراجعة الصفحات'));
+    await settle(t, find.text('اسحب الصفحة لتغيير ترتيبها في الملف.'));
+    expect(find.text('اسحب الصفحة لتغيير ترتيبها في الملف.'), findsOneWidget, reason: 'review again');
+    await t.pump(const Duration(milliseconds: 600)); // the step cross-fade
+    expect(find.textContaining('احذف بعض الصفحات'), findsNothing, reason: 'the build screen is gone');
+    expect(find.text('صفحة 1'), findsOneWidget, reason: 'the page is kept');
+    await discard(t, from: find.text('مراجعة الصفحات'));
+  });
+
+  testWidgets('[IT] review offers «معاينة ملف PDF», not «إرفاق»: attaching comes only after the preview (pk6)', (
     WidgetTester t,
   ) async {
     await t.pumpWidget(host((Future<DocScanResult?> _) {}));
@@ -577,10 +608,10 @@ void main() {
     await t.tap(find.text('حفظ (1)'));
     await settle(t, find.text('التالي'));
     await t.tap(find.text('التالي'));
-    await settle(t, find.bySemanticsLabel('معاينة'));
+    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'));
     expect(find.text('إرفاق كملف PDF'), findsNothing, reason: 'review never attaches');
-    await t.tap(find.bySemanticsLabel('معاينة'));
-    await settle(t, find.bySemanticsLabel('معاينة ملف PDF'), tries: 200);
+    await t.tap(find.bySemanticsLabel('معاينة ملف PDF'));
+    await settle(t, find.bySemanticsLabel('إرفاق كملف PDF'), tries: 200);
     expect(find.text('إرفاق كملف PDF'), findsWidgets, reason: 'the preview attaches');
     // Photo pages: no text tip, no word selection.
     expect(find.text('يمكنك تحديد أي نص لحجبه أو تعديله قبل الإرسال.'), findsNothing);

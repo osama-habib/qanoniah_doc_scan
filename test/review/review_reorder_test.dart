@@ -23,10 +23,9 @@ void main() {
   late RecognitionRepo recognition;
   final DocScanStrings strings = DocScanStrings.ar();
 
-  setUp(() async {
-    tmp = await Directory.systemTemp.createTemp('review_reorder');
-    sessions = ScanSessionRepo(tempRoot: () async => tmp);
-    await sessions.start();
+  /// A session of three pages, with the host's page limit [maxPages].
+  Future<void> fill({int? maxPages}) async {
+    await sessions.start(maxPages: maxPages);
     for (final String id in <String>['a', 'b', 'c']) {
       final List<int> jpeg = img.encodeJpg(img.Image(width: 300, height: 400));
       sessions.addPage(
@@ -41,6 +40,12 @@ void main() {
         ),
       );
     }
+  }
+
+  setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('review_reorder');
+    sessions = ScanSessionRepo(tempRoot: () async => tmp);
+    await fill();
     recognition = RecognitionRepo(recognizer: FakeTextRecognizer(), sessions: sessions, enabled: false);
   });
 
@@ -82,8 +87,7 @@ void main() {
   }
 
   /// The page left in place while its copy is dragged is drawn at 30%.
-  bool lifted(WidgetTester t) =>
-      t.widgetList<Opacity>(find.byType(Opacity)).any((Opacity o) => o.opacity == 0.3);
+  bool lifted(WidgetTester t) => t.widgetList<Opacity>(find.byType(Opacity)).any((Opacity o) => o.opacity == 0.3);
 
   Offset firstPage(WidgetTester t) => t.getCenter(find.byType(LongPressDraggable<int>).first);
 
@@ -116,5 +120,24 @@ void main() {
     await g.up();
     await t.pumpAndSettle();
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('[UT] a full scan shows no «إضافة صفحة»; room left shows it (design scanBelowMax)', (
+    WidgetTester t,
+  ) async {
+    await t.runAsync(() => fill(maxPages: 3));
+    await pump(t);
+    expect(find.text('إضافة صفحة'), findsNothing, reason: '3 of 3 pages');
+    await t.runAsync(() => fill(maxPages: 4));
+    await pump(t);
+    expect(find.text('إضافة صفحة'), findsOneWidget, reason: '3 of 4 pages');
+    await t.runAsync(fill);
+    await pump(t);
+    expect(find.text('إضافة صفحة'), findsOneWidget, reason: 'no limit from the host');
+  });
+
+  testWidgets('[UT] review\'s button reads «معاينة ملف PDF» (design)', (WidgetTester t) async {
+    await pump(t);
+    expect(find.text('معاينة ملف PDF'), findsOneWidget);
   });
 }
